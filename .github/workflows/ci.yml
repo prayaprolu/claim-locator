@@ -1,0 +1,35 @@
+# Runs on every push and pull request. No AWS credentials: CI never deploys.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: mvn -B spotless:check verify
+        working-directory: backend
+      - name: Data-quality report (fails only if a file is unusable)
+        run: java -cp target/claim-locator-lambda.jar com.saipranava.claimlocator.tools.ValidateData ../data/service_zones.geojson ../data/repairers.csv
+        working-directory: backend
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci && npm run lint && npm test && npm run build
+        working-directory: frontend
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: infra/package-lock.json }
+      - run: npm ci && npm run lint && npm run build
+        working-directory: infra
