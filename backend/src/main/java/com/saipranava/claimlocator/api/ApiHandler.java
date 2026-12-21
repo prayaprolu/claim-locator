@@ -63,7 +63,12 @@ public final class ApiHandler {
     logFields.put("path", req.path());
     logFields.put("status", response.status());
     logFields.put("latencyMs", (System.nanoTime() - start) / 1_000_000);
-    JsonLog.info(req.requestId(), "request_completed", logFields);
+    // Rejected-by-rate-limit requests are not logged one by one: under a flood that would be the
+    // main cost an attacker could drive (CloudWatch Logs ingestion). API Gateway 4xx metrics
+    // still count them.
+    if (response.status() != 429) {
+      JsonLog.info(req.requestId(), "request_completed", logFields);
+    }
     return response;
   }
 
