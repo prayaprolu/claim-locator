@@ -1,0 +1,21 @@
+# Build output
+target/
+dist/
+node_modules/
+cdk.out/
+*.log
+
+# Address data downloaded from LINZ (large, licensed separately - see README)
+data/linz/
+data/addresses-import.csv.gz
+
+# Local env / secrets - never commit
+.env
+.env.*
+*.pem
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
