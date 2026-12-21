@@ -1,0 +1,187 @@
+:root {
+  --ink: #1b1f24;
+  --muted: #59626e;
+  --line: #d7dce2;
+  --bg: #f5f7f9;
+  --panel: #ffffff;
+  --accent: #0b5cad;
+  --accent-ink: #ffffff;
+  --warn-bg: #fff6e0;
+  --warn-line: #e0b54a;
+  --error-bg: #fdecec;
+  --error-line: #c63d3d;
+  --info-bg: #eaf2fb;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+}
+
+.lead,
+.hint {
+  color: var(--muted);
+}
+
+.hint {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-top: 1rem;
+}
+
+.panel--warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+
+.panel--error {
+  background: var(--error-bg);
+  border-color: var(--error-line);
+}
+
+.panel h2 {
+  margin-top: 0;
+  font-size: 1.25rem;
+}
+
+label {
+  font-weight: 600;
+}
+
+input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #8a94a0;
+  border-radius: 6px;
+}
+
+input[aria-invalid="true"] {
+  border: 2px solid var(--error-line);
+}
+
+.field-error {
+  color: var(--error-line);
+  font-weight: 600;
+  margin: 0.4rem 0 0;
+}
+
+button {
+  font: inherit;
+  margin-top: 0.75rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+
+button.secondary {
+  background: var(--panel);
+  color: var(--accent);
+  text-align: left;
+  width: 100%;
+  margin-top: 0.4rem;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+:focus-visible {
+  outline: 3px solid #ffbf47;
+  outline-offset: 2px;
+}
+
+.result-region:focus {
+  outline: none;
+}
+
+.candidates {
+  list-style: none;
+  padding: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.repairers {
+  padding-left: 1.25rem;
+}
+
+.repairers li {
+  margin-bottom: 0.5rem;
+}
+
+.repairer-name {
+  font-weight: 600;
+  display: block;
+}
+
+.distance,
+.phone {
+  margin-right: 1rem;
+}
+
+.notice {
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  margin-top: 1rem;
+}
+
+.notice--info {
+  background: var(--info-bg);
+}
+
+.notice h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.sr-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
