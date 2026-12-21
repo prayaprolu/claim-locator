@@ -1,0 +1,17 @@
+address_id,full_address_number,full_road_name,full_address,suburb_locality,town_city,gd2000_xcoord,gd2000_ycoord
+900001,1,Queen Street,"1 Queen Street, Auckland Central, Auckland",Auckland Central,Auckland,174.7676,-36.8441
+900002,1,Queen Street,"1 Queen Street, Waiuku",Waiuku,Waiuku,174.7350,-37.2482
+900003,1,Queen Street,"1 Queen Street, Masterton",Masterton,Masterton,175.6573,-40.9506
+900004,1,Queen Street,"1 Queen Street, Northcote, Auckland",Northcote,Auckland,174.7460,-36.8020
+900005,1,Lambton Quay,"1 Lambton Quay, Pipitea, Wellington",Pipitea,Wellington,174.7768,-41.2785
+900006,2,Park Road,"2 Park Road, Grafton, Auckland",Grafton,Auckland,174.7745,-36.8605
+900007,1500,Great North Road,"1500 Great North Road, Waterview, Auckland",Waterview,Auckland,174.6950,-36.8780
+900008,1,Hurstmere Road,"1 Hurstmere Road, Takapuna, Auckland",Takapuna,Auckland,174.7730,-36.7880
+900009,6,Henderson Valley Road,"6 Henderson Valley Road, Henderson, Auckland",Henderson,Auckland,174.6300,-36.8800
+900010,31,Manukau Station Road,"31 Manukau Station Road, Manukau, Auckland",Manukau,Auckland,174.8800,-36.9935
+900011,1,Tī Rākau Drive,"1 Tī Rākau Drive, Botany Downs, Auckland",Botany Downs,Auckland,174.9120,-36.9290
+900012,1,Ocean View Road,"1 Ocean View Road, Oneroa, Waiheke Island",Oneroa,Waiheke Island,175.0090,-36.7840
+900013,1,Hibiscus Coast Highway,"1 Hibiscus Coast Highway, Orewa",Orewa,Orewa,174.6950,-36.5880
+900014,15,Ponsonby Road,"15 Ponsonby Road, Ponsonby, Auckland",Ponsonby,Auckland,174.7470,-36.8560
+900015,2/15,Ponsonby Road,"2/15 Ponsonby Road, Ponsonby, Auckland",Ponsonby,Auckland,174.7470,-36.8560
+900016,10,Queen Street East,"10 Queen Street East, Hastings",Hastings,Hastings,176.8440,-39.6400
