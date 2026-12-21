@@ -19,3 +19,6 @@ data/addresses-import.csv.gz
 .vscode/
 *.iml
 .DS_Store
+
+# Private notes, never committed
+.private/
