@@ -50,6 +50,7 @@ public final class AddressImportFormat {
         pk,
         column.apply("suburb"),
         column.apply("town"),
-        new GeoPoint(Double.parseDouble(column.apply("lat")), Double.parseDouble(column.apply("lon"))));
+        new GeoPoint(
+            Double.parseDouble(column.apply("lat")), Double.parseDouble(column.apply("lon"))));
   }
 }

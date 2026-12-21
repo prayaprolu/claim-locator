@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
  * Turns address text into comparable keys. The same code normalises the LINZ data at import time
  * and the customer's input at request time, so the two always agree.
  *
- * <p>Rules: strip diacritics (Tī Rākau → TI RAKAU), upper-case, drop punctuation except the
- * number separators {@code /} and {@code -}, and canonicalise the road type (Street/St → ST).
+ * <p>Rules: strip diacritics (Tī Rākau → TI RAKAU), upper-case, drop punctuation except the number
+ * separators {@code /} and {@code -}, and canonicalise the road type (Street/St → ST).
  *
  * @author Sai Pranava Rayaprolu
  */
@@ -27,32 +27,63 @@ public final class AddressNormaliser {
   /** Road type spellings (full and abbreviated) mapped to one canonical abbreviation. */
   static final Map<String, String> ROAD_TYPES =
       Map.ofEntries(
-          Map.entry("STREET", "ST"), Map.entry("ST", "ST"),
-          Map.entry("ROAD", "RD"), Map.entry("RD", "RD"),
-          Map.entry("AVENUE", "AVE"), Map.entry("AVE", "AVE"), Map.entry("AV", "AVE"),
-          Map.entry("DRIVE", "DR"), Map.entry("DR", "DR"),
-          Map.entry("PLACE", "PL"), Map.entry("PL", "PL"),
-          Map.entry("CRESCENT", "CRES"), Map.entry("CRES", "CRES"), Map.entry("CR", "CRES"),
-          Map.entry("TERRACE", "TCE"), Map.entry("TCE", "TCE"),
-          Map.entry("LANE", "LN"), Map.entry("LN", "LN"),
-          Map.entry("COURT", "CT"), Map.entry("CT", "CT"),
-          Map.entry("CLOSE", "CL"), Map.entry("CL", "CL"),
-          Map.entry("GROVE", "GR"), Map.entry("GR", "GR"),
-          Map.entry("HIGHWAY", "HWY"), Map.entry("HWY", "HWY"),
-          Map.entry("PARADE", "PDE"), Map.entry("PDE", "PDE"),
-          Map.entry("BOULEVARD", "BLVD"), Map.entry("BLVD", "BLVD"),
-          Map.entry("SQUARE", "SQ"), Map.entry("SQ", "SQ"),
-          Map.entry("ESPLANADE", "ESP"), Map.entry("ESP", "ESP"),
-          Map.entry("HEIGHTS", "HTS"), Map.entry("HTS", "HTS"),
-          Map.entry("PROMENADE", "PROM"), Map.entry("PROM", "PROM"),
-          Map.entry("TRACK", "TRK"), Map.entry("TRK", "TRK"),
-          Map.entry("GARDENS", "GDNS"), Map.entry("GDNS", "GDNS"),
-          Map.entry("CIRCLE", "CIR"), Map.entry("CIR", "CIR"),
-          Map.entry("GREEN", "GRN"), Map.entry("GRN", "GRN"),
-          Map.entry("WAY", "WAY"), Map.entry("RISE", "RISE"), Map.entry("VIEW", "VIEW"),
-          Map.entry("WALK", "WALK"), Map.entry("QUAY", "QUAY"), Map.entry("MEWS", "MEWS"),
-          Map.entry("GLEN", "GLEN"), Map.entry("LOOP", "LOOP"), Map.entry("PATH", "PATH"),
-          Map.entry("ROW", "ROW"), Map.entry("MALL", "MALL"));
+          Map.entry("STREET", "ST"),
+          Map.entry("ST", "ST"),
+          Map.entry("ROAD", "RD"),
+          Map.entry("RD", "RD"),
+          Map.entry("AVENUE", "AVE"),
+          Map.entry("AVE", "AVE"),
+          Map.entry("AV", "AVE"),
+          Map.entry("DRIVE", "DR"),
+          Map.entry("DR", "DR"),
+          Map.entry("PLACE", "PL"),
+          Map.entry("PL", "PL"),
+          Map.entry("CRESCENT", "CRES"),
+          Map.entry("CRES", "CRES"),
+          Map.entry("CR", "CRES"),
+          Map.entry("TERRACE", "TCE"),
+          Map.entry("TCE", "TCE"),
+          Map.entry("LANE", "LN"),
+          Map.entry("LN", "LN"),
+          Map.entry("COURT", "CT"),
+          Map.entry("CT", "CT"),
+          Map.entry("CLOSE", "CL"),
+          Map.entry("CL", "CL"),
+          Map.entry("GROVE", "GR"),
+          Map.entry("GR", "GR"),
+          Map.entry("HIGHWAY", "HWY"),
+          Map.entry("HWY", "HWY"),
+          Map.entry("PARADE", "PDE"),
+          Map.entry("PDE", "PDE"),
+          Map.entry("BOULEVARD", "BLVD"),
+          Map.entry("BLVD", "BLVD"),
+          Map.entry("SQUARE", "SQ"),
+          Map.entry("SQ", "SQ"),
+          Map.entry("ESPLANADE", "ESP"),
+          Map.entry("ESP", "ESP"),
+          Map.entry("HEIGHTS", "HTS"),
+          Map.entry("HTS", "HTS"),
+          Map.entry("PROMENADE", "PROM"),
+          Map.entry("PROM", "PROM"),
+          Map.entry("TRACK", "TRK"),
+          Map.entry("TRK", "TRK"),
+          Map.entry("GARDENS", "GDNS"),
+          Map.entry("GDNS", "GDNS"),
+          Map.entry("CIRCLE", "CIR"),
+          Map.entry("CIR", "CIR"),
+          Map.entry("GREEN", "GRN"),
+          Map.entry("GRN", "GRN"),
+          Map.entry("WAY", "WAY"),
+          Map.entry("RISE", "RISE"),
+          Map.entry("VIEW", "VIEW"),
+          Map.entry("WALK", "WALK"),
+          Map.entry("QUAY", "QUAY"),
+          Map.entry("MEWS", "MEWS"),
+          Map.entry("GLEN", "GLEN"),
+          Map.entry("LOOP", "LOOP"),
+          Map.entry("PATH", "PATH"),
+          Map.entry("ROW", "ROW"),
+          Map.entry("MALL", "MALL"));
 
   /** Suffixes that can follow a road type, e.g. "Queen Street East". */
   static final Set<String> ROAD_SUFFIXES =
@@ -87,7 +118,9 @@ public final class AddressNormaliser {
   static String roadKey(List<String> tokens) {
     String[] t = tokens.toArray(String[]::new);
     int typeAt = t.length - 1;
-    if (t.length > 2 && ROAD_SUFFIXES.contains(t[typeAt]) && ROAD_TYPES.containsKey(t[typeAt - 1])) {
+    if (t.length > 2
+        && ROAD_SUFFIXES.contains(t[typeAt])
+        && ROAD_TYPES.containsKey(t[typeAt - 1])) {
       typeAt--;
     }
     if (typeAt > 0 && ROAD_TYPES.containsKey(t[typeAt])) {

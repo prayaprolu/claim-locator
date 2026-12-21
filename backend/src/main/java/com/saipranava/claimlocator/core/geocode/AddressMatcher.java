@@ -9,11 +9,11 @@ import java.util.Set;
  * Geocodes free text against authoritative LINZ addresses.
  *
  * <p>A candidate must match road and street number exactly (after normalisation). Confidence is
- * then 0.5, plus up to 0.25 each for suburb and town words found in the input, minus penalties
- * for a unit mismatch and for locality words that match neither. A result is CONFIRMED only when
- * the best candidate reaches {@link #CONFIRM_THRESHOLD} <em>and</em> beats the runner-up by
- * {@link #MIN_MARGIN}; otherwise the customer is asked to choose. "1 Queen Street" on its own is
- * therefore never silently routed to Auckland.
+ * then 0.5, plus up to 0.25 each for suburb and town words found in the input, minus penalties for
+ * a unit mismatch and for locality words that match neither. A result is CONFIRMED only when the
+ * best candidate reaches {@link #CONFIRM_THRESHOLD} <em>and</em> beats the runner-up by {@link
+ * #MIN_MARGIN}; otherwise the customer is asked to choose. "1 Queen Street" on its own is therefore
+ * never silently routed to Auckland.
  *
  * @author Sai Pranava Rayaprolu
  */
@@ -101,8 +101,7 @@ public final class AddressMatcher {
       score -= UNIT_NOT_GIVEN;
     }
 
-    long unmatched =
-        input.stream().filter(w -> !suburb.contains(w) && !town.contains(w)).count();
+    long unmatched = input.stream().filter(w -> !suburb.contains(w) && !town.contains(w)).count();
     score -= Math.min(MAX_UNMATCHED_PENALTY, unmatched * PER_UNMATCHED_WORD);
 
     return Math.round(Math.max(0, Math.min(1, score)) * 100) / 100.0;

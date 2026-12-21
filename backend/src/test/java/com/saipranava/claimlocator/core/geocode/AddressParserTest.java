@@ -43,8 +43,7 @@ class AddressParserTest {
   @Test
   void keepsRoadSuffixAsFirstInterpretation() {
     List<ParsedAddress> all = AddressParser.parse("10 Queen Street East Hastings");
-    assertThat(all).extracting(ParsedAddress::roadKey)
-        .startsWith("QUEEN ST EAST", "QUEEN ST");
+    assertThat(all).extracting(ParsedAddress::roadKey).startsWith("QUEEN ST EAST", "QUEEN ST");
   }
 
   @Test

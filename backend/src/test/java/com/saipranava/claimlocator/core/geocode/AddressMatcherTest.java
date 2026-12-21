@@ -65,7 +65,8 @@ class AddressMatcherTest {
   void matchesWithoutMacronsAndWithAbbreviations() {
     GeocodeResult r = matcher.geocode("1 ti rakau dr, botany downs, auckland");
     assertThat(r.status()).isEqualTo(GeocodeStatus.CONFIRMED);
-    assertThat(r.best().address().fullAddress()).isEqualTo("1 Tī Rākau Drive, Botany Downs, Auckland");
+    assertThat(r.best().address().fullAddress())
+        .isEqualTo("1 Tī Rākau Drive, Botany Downs, Auckland");
   }
 
   @Test

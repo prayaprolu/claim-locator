@@ -35,8 +35,7 @@ public final class AddressParser {
 
   /** Returns interpretations, most likely first; empty if there is no street number + road. */
   public static List<ParsedAddress> parse(String input) {
-    List<String> tokens =
-        new ArrayList<>(Arrays.asList(AddressNormaliser.text(input).split(" ")));
+    List<String> tokens = new ArrayList<>(Arrays.asList(AddressNormaliser.text(input).split(" ")));
     tokens.removeIf(String::isEmpty);
 
     String unit = "";

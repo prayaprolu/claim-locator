@@ -17,8 +17,8 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 
 /**
- * Address store held in memory. Used by tests and for local runs; reads either a raw LINZ export
- * or the prepared import file (detected from the header), plain or gzipped.
+ * Address store held in memory. Used by tests and for local runs; reads either a raw LINZ export or
+ * the prepared import file (detected from the header), plain or gzipped.
  *
  * @author Sai Pranava Rayaprolu
  */

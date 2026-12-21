@@ -11,8 +11,8 @@ import java.util.function.Function;
  *
  * <p>Header-driven so a column re-order in the LINZ export does not matter. If the export has the
  * split number columns ({@code unit_value}, {@code address_number}, ...) they are used; otherwise
- * {@code full_address_number} ("2/15A") is parsed. NZGD2000 coordinates are used as WGS 84: the
- * two datums differ by well under a metre in New Zealand.
+ * {@code full_address_number} ("2/15A") is parsed. NZGD2000 coordinates are used as WGS 84: the two
+ * datums differ by well under a metre in New Zealand.
  *
  * @author Sai Pranava Rayaprolu
  */
