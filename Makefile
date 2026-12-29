@@ -12,6 +12,8 @@ EMAIL ?=
 LINZ ?=
 JAR := backend/target/claim-locator-lambda.jar
 IMPORT := data/addresses-import.csv.gz
+# Zones and repairers ship inside the jar, so a change to them must rebuild it too.
+JAR_INPUTS := $(shell find backend/src -type f) backend/pom.xml data/service_zones.geojson data/repairers.csv
 
 .PHONY: test lint build run-api run-web sample-data linz-data deploy destroy validate-data
 
@@ -24,7 +26,7 @@ lint:
 	cd frontend && npm run lint
 	cd infra && npm run lint && npm run build
 
-$(JAR):
+$(JAR): $(JAR_INPUTS)
 	cd backend && mvn -B -q package -DskipTests
 
 build: $(JAR)
