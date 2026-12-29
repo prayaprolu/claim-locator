@@ -38,6 +38,26 @@ class AddressParserTest {
     assertThat(first("Unit 2, 15 Ponsonby Road").unit()).isEqualTo("2");
     assertThat(first("Flat B 15A Ponsonby Rd").unit()).isEqualTo("B");
     assertThat(first("Flat B 15A Ponsonby Rd").number()).isEqualTo("15A");
+    assertThat(first("A512/130 Anzac Street").unit()).isEqualTo("A512");
+    assertThat(first("4C24/118 Broadway, Newmarket").unit()).isEqualTo("4C24");
+    assertThat(first("GA/2 St Martins Lane").unit()).isEqualTo("GA");
+  }
+
+  @Test
+  void keepsNewInPlaceNamesButDropsNewZealand() {
+    assertThat(first("12 Hori Street, New Plymouth, New Zealand").localityTokens())
+        .containsExactly("NEW", "PLYMOUTH");
+    assertThat(first("1 Great North Road New Lynn NZ").localityTokens())
+        .containsExactly("NEW", "LYNN");
+  }
+
+  @Test
+  void findsRoadNamesThatContainRoadTypeWords() {
+    assertThat(first("15 Alpine View Lane, Parklands").roadKey()).isEqualTo("ALPINE VIEW LN");
+    assertThat(first("15 Alpine View Lane Parklands").roadKey()).isEqualTo("ALPINE VIEW LN");
+    assertThat(first("399 Main Road Stoke, Stoke, Nelson").roadKey()).isEqualTo("MAIN ROAD STOKE");
+    assertThat(AddressParser.parse("229 State Highway 1 Moerewa").get(0).roadKey())
+        .isEqualTo(AddressNormaliser.roadKey("State Highway 1"));
   }
 
   @Test

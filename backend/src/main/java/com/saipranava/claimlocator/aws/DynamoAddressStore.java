@@ -13,7 +13,8 @@ import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 
 /**
  * LINZ addresses in DynamoDB: one eventually-consistent Query per lookup (partition = road key,
- * {@code begins_with} on the street number). Typical cost: 0.5 RCU per lookup.
+ * {@code begins_with} on the street number). Typical cost: 0.5 RCU per lookup, more for large
+ * apartment buildings because every unit is an item.
  *
  * @author Sai Pranava Rayaprolu
  */

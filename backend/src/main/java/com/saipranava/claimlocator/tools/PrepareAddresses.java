@@ -60,8 +60,7 @@ public final class PrepareAddresses {
                     new GZIPOutputStream(Files.newOutputStream(out)), StandardCharsets.UTF_8));
         CSVPrinter printer = outFormat.print(writer)) {
       Map<String, Integer> header = parser.getHeaderMap();
-      var missing =
-          LinzAddressMapper.REQUIRED_COLUMNS.stream().filter(c -> !header.containsKey(c)).toList();
+      var missing = LinzAddressMapper.missingColumns(header.keySet());
       if (!missing.isEmpty()) {
         System.err.println("Not a LINZ NZ Addresses export; missing columns " + missing);
         System.exit(65);
@@ -78,7 +77,7 @@ public final class PrepareAddresses {
       }
     }
     System.out.printf(
-        "Wrote %,d addresses to %s (%,d rows skipped: no road or bad coordinates)%n",
+        "Wrote %,d addresses to %s (%,d rows skipped: proposed, no road or bad coordinates)%n",
         kept, out, skipped);
   }
 
@@ -98,7 +97,8 @@ public final class PrepareAddresses {
       }
       raw = zip;
     }
-    return new InputStreamReader(raw, StandardCharsets.UTF_8);
+    return LinzAddressMapper.withoutByteOrderMark(
+        new InputStreamReader(raw, StandardCharsets.UTF_8));
   }
 
   private PrepareAddresses() {}

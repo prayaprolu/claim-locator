@@ -40,9 +40,15 @@ public final class InMemoryAddressStore implements AddressStore {
   public static InMemoryAddressStore fromReader(Reader reader) throws IOException {
     CSVFormat format = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).build();
     List<AddressRecord> records = new ArrayList<>();
-    try (CSVParser parser = format.parse(reader)) {
+    try (CSVParser parser = format.parse(LinzAddressMapper.withoutByteOrderMark(reader))) {
       Map<String, Integer> header = parser.getHeaderMap();
       boolean prepared = header.containsKey(AddressImportFormat.PK);
+      if (!prepared) {
+        List<String> missing = LinzAddressMapper.missingColumns(header.keySet());
+        if (!missing.isEmpty()) {
+          throw new IOException("Not a LINZ NZ Addresses export; missing columns " + missing);
+        }
+      }
       for (CSVRecord row : parser) {
         if (prepared) {
           records.add(AddressImportFormat.fromRow(row::get));

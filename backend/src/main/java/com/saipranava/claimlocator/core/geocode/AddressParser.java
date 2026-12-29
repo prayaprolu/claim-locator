@@ -2,6 +2,7 @@ package com.saipranava.claimlocator.core.geocode;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,16 +21,17 @@ import java.util.regex.Pattern;
  */
 public final class AddressParser {
 
-  static final int MAX_INTERPRETATIONS = 3;
+  static final int MAX_INTERPRETATIONS = 4;
   private static final int MAX_TOKENS_BEFORE_NUMBER = 3;
 
   private static final Pattern UNIT_SLASH_NUMBER =
-      Pattern.compile("([0-9]+[A-Z]?|[A-Z])/([0-9]+[A-Z]?(?:-[0-9]+[A-Z]?)?)");
+      Pattern.compile("([A-Z0-9]{1,6})/([0-9]+[A-Z]?(?:-[0-9]+[A-Z]?)?)");
   private static final Pattern NUMBER = Pattern.compile("[0-9]+[A-Z]?(?:-[0-9]+[A-Z]?)?");
   private static final Pattern POSTCODE = Pattern.compile("[0-9]{4}");
   private static final Set<String> UNIT_WORDS =
       Set.of("UNIT", "FLAT", "APT", "APARTMENT", "SUITE", "SHOP", "U");
-  private static final Set<String> IGNORED_WORDS = Set.of("NEW", "ZEALAND", "NZ", "AOTEAROA");
+  private static final Set<String> IGNORED_WORDS = Set.of("NZ", "AOTEAROA");
+  private static final Pattern HIGHWAY_NUMBER = Pattern.compile("[0-9]{1,2}[A-Z]?");
 
   private AddressParser() {}
 
@@ -78,8 +80,27 @@ public final class AddressParser {
     }
 
     Map<String, List<String>> roads = new LinkedHashMap<>(); // road key -> leftover segment words
+    if (!after.isEmpty()) {
+      // A comma normally ends the road name, which handles "Main Road Stoke, Stoke, Nelson".
+      addRoad(roads, segment, segment.size());
+    }
     int typeAt = firstRoadType(segment);
     if (typeAt > 0) {
+      // "Alpine View Lane", "Olive View Heights Drive": the last of adjoining type words ends it.
+      int lastTypeAt = typeAt;
+      while (lastTypeAt + 1 < segment.size()
+          && AddressNormaliser.ROAD_TYPES.containsKey(segment.get(lastTypeAt + 1))) {
+        lastTypeAt++;
+      }
+      if (lastTypeAt > typeAt) {
+        addRoad(roads, segment, lastTypeAt + 1);
+      }
+      // "State Highway 1 Moerewa"
+      if (segment.get(typeAt).equals("HIGHWAY")
+          && typeAt + 1 < segment.size()
+          && HIGHWAY_NUMBER.matcher(segment.get(typeAt + 1)).matches()) {
+        addRoad(roads, segment, typeAt + 2);
+      }
       boolean suffix =
           typeAt + 1 < segment.size()
               && AddressNormaliser.ROAD_SUFFIXES.contains(segment.get(typeAt + 1));
@@ -100,9 +121,18 @@ public final class AddressParser {
               locality.addAll(after);
               locality.removeIf(
                   t -> t.equals(",") || POSTCODE.matcher(t).matches() || IGNORED_WORDS.contains(t));
+              removeCountry(locality);
               return new ParsedAddress(finalUnit, finalNumber, e.getKey(), List.copyOf(locality));
             })
         .toList();
+  }
+
+  /** Drops "New Zealand" as a phrase, so that "New Plymouth" and "New Lynn" keep their "New". */
+  private static void removeCountry(List<String> locality) {
+    int at = Collections.indexOfSubList(locality, List.of("NEW", "ZEALAND"));
+    if (at >= 0) {
+      locality.subList(at, at + 2).clear();
+    }
   }
 
   private static void addRoad(Map<String, List<String>> roads, List<String> segment, int length) {

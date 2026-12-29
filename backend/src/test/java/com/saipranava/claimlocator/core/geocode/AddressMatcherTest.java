@@ -2,8 +2,11 @@ package com.saipranava.claimlocator.core.geocode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.saipranava.claimlocator.core.model.GeoPoint;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -82,5 +85,61 @@ class AddressMatcherTest {
     GeocodeResult r = matcher.geocode("10 Queen Street East, Hastings");
     assertThat(r.status()).isEqualTo(GeocodeStatus.CONFIRMED);
     assertThat(r.best().address().id()).isEqualTo("900016");
+  }
+
+  @Test
+  void confirmsAnExactUnitWhenTheBuildingIsAlsoListed() {
+    List<AddressRecord> building =
+        List.of(
+            record("base", "", "Takapuna", "Auckland"),
+            record("a512", "A512", "Takapuna", "Auckland"),
+            record("a513", "A513", "Takapuna", "Auckland"));
+    GeocodeResult r =
+        new AddressMatcher((road, number) -> building)
+            .geocode("A512/1 Queen Street, Takapuna, Auckland");
+    assertThat(r.status()).isEqualTo(GeocodeStatus.CONFIRMED);
+    assertThat(r.best().address().id()).isEqualTo("a512");
+  }
+
+  @Test
+  void confirmsACompleteAddressWhenASimilarOneIsNearby() {
+    List<AddressRecord> similar =
+        List.of(
+            record("kaponga", "", "Kaponga", "Hāwera"), record("hawera", "", "Hāwera", "Hāwera"));
+    GeocodeResult r =
+        new AddressMatcher((road, number) -> similar).geocode("1 Queen Street, Kaponga, Hawera");
+    assertThat(r.status()).isEqualTo(GeocodeStatus.CONFIRMED);
+    assertThat(r.best().address().id()).isEqualTo("kaponga");
+  }
+
+  @Test
+  void sameAddressListedTwiceIsAmbiguous() {
+    List<AddressRecord> twice =
+        List.of(record("a", "", "Hāwera", "Hāwera"), record("b", "", "Hāwera", "Hāwera"));
+    assertThat(
+            new AddressMatcher((road, number) -> twice).geocode("1 Queen Street, Hawera").status())
+        .isEqualTo(GeocodeStatus.AMBIGUOUS);
+  }
+
+  @Test
+  void neverConfirmsWhenTheStoreMayHaveCutTheListShort() {
+    // The matching address is present, but a full page means others could be missing.
+    AddressRecord match = record("1", "", "Auckland Central", "Auckland");
+    List<AddressRecord> page = new ArrayList<>(List.of(match));
+    for (int i = 1; i < AddressStore.MAX_RESULTS; i++) {
+      page.add(record("u" + i, String.valueOf(i), "Petone", "Lower Hutt"));
+    }
+    String input = "1 Queen Street, Auckland Central, Auckland";
+    assertThat(new AddressMatcher((road, number) -> page).geocode(input).status())
+        .isEqualTo(GeocodeStatus.AMBIGUOUS);
+
+    List<AddressRecord> complete = page.subList(0, page.size() - 1);
+    assertThat(new AddressMatcher((road, number) -> complete).geocode(input).status())
+        .isEqualTo(GeocodeStatus.CONFIRMED);
+  }
+
+  private static AddressRecord record(String id, String unit, String suburb, String town) {
+    return new AddressRecord(
+        id, id, unit, "1", "QUEEN ST", suburb, town, new GeoPoint(-36.84, 174.76));
   }
 }

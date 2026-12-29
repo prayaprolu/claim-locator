@@ -60,7 +60,13 @@ public final class AddressMatcher {
 
     AddressCandidate best = ranked.get(0);
     double second = ranked.size() > 1 ? ranked.get(1).confidence() : Double.NEGATIVE_INFINITY;
-    boolean clearWinner = best.confidence() - second >= MIN_MARGIN;
+    // A full page may hide a better or equal match, so it can never be a confirmed location.
+    boolean complete = records.size() < AddressStore.MAX_RESULTS;
+    // "8 Egmont Street, Kaponga, Hawera" is unmistakable although 8 Egmont Street, Hawera is close.
+    boolean onlyExactMatch =
+        isExact(parsed, best.address())
+            && records.stream().filter(r -> isExact(parsed, r)).count() == 1;
+    boolean clearWinner = complete && (onlyExactMatch || beats(best.confidence(), second));
 
     GeocodeStatus status;
     if (best.confidence() >= CONFIRM_THRESHOLD && clearWinner) {
@@ -105,6 +111,20 @@ public final class AddressMatcher {
     score -= Math.min(MAX_UNMATCHED_PENALTY, unmatched * PER_UNMATCHED_WORD);
 
     return Math.round(Math.max(0, Math.min(1, score)) * 100) / 100.0;
+  }
+
+  /** Same unit, and the customer typed exactly this record's suburb and town words. */
+  private static boolean isExact(ParsedAddress parsed, AddressRecord record) {
+    Set<String> locality = new HashSet<>(AddressNormaliser.words(record.suburb()));
+    locality.addAll(AddressNormaliser.words(record.town()));
+    return locality.equals(new HashSet<>(parsed.localityTokens()))
+        && AddressNormaliser.numberKey(parsed.unit())
+            .equals(AddressNormaliser.numberKey(record.unit()));
+  }
+
+  /** Scores have two decimals, so compare in hundredths: 1.0 - 0.9 is just under 0.1 in binary. */
+  private static boolean beats(double best, double second) {
+    return Math.round((best - second) * 100) >= Math.round(MIN_MARGIN * 100);
   }
 
   private static double overlap(List<String> words, Set<String> input) {
