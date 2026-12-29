@@ -6,10 +6,9 @@ Author: Sai Pranava Rayaprolu · Prices checked 21 Dec 2026 against the AWS Pric
 
 ```mermaid
 flowchart LR
-  U[Customer browser] -->|HTTPS| CF[CloudFront<br/>CSP, HSTS]
-  CF -->|OAC| S3[(S3 private<br/>React app + config.json)]
-  U -->|HTTPS, CORS: site only| API[API Gateway HTTP API<br/>150 rps stage throttle]
-  API --> L[Lambda Java 21 arm64, SnapStart<br/>per-IP limiter · zones+repairers in jar]
+  U[Customer browser] -->|HTTPS, one address, no CORS| API[API Gateway HTTP API<br/>300 rps stage throttle]
+  API -->|GET / and files| W[Lambda Node.js<br/>React app · CSP, HSTS]
+  API -->|/v1/*| L[Lambda Java 21 arm64, SnapStart<br/>per-IP limiter · zones+repairers in jar]
   L -->|dynamodb:Query only| DDB[(DynamoDB<br/>LINZ NZ Addresses)]
   L --> CWL[CloudWatch Logs 14 days<br/>no address / IP]
   API --> CWA[Alarms: 5xx, volume] --> SNS[SNS email]
@@ -22,10 +21,9 @@ Everything is one CDK stack (`infra/`), so `cdk destroy` removes it. Business lo
 `AddressStore` port, so the same `ApiHandler` runs in Lambda and on a laptop.
 
 **Region: ap-southeast-2 (Sydney).** The New Zealand region (ap-southeast-6) is opt-in and I could
-not confirm HTTP API and SnapStart there. Sydney is the closest region with everything generally
-available, and AWS acts as our agent under s11 of the Privacy Act 2020, so this is not a
-cross-border *disclosure*. Moving is one flag (`-c region=ap-southeast-6`) and is my first production
-change once the services there are confirmed.
+not confirm HTTP API and SnapStart there. Sydney is the closest region with everything available, and
+AWS acts as our agent under s11 of the Privacy Act 2020, so this is not a cross-border *disclosure*.
+Moving is one flag (`-c region=ap-southeast-6`).
 
 ## 2. Three most important decisions
 
@@ -36,20 +34,22 @@ Core results may not be stored, so I can't cache my way under $5. Stored results
 *Rejected:* Amazon Location (cost, no caching); NZ Post / Addressfinder (paid after a trial,
 contract needed); public Nominatim (usage policy forbids production use). *Chosen:* LINZ NZ Addresses
 (authoritative, CC BY 4.0, storage allowed, refreshed weekly), imported into DynamoDB with
-`pk = road`, `sk = number#unit#id`. A lookup is one Query of about 0.5 RCU. Geocoding then costs $0 at
-any load, **abuse cannot run up a geocoding bill**, and no customer address leaves our account.
-*Cost of the choice:* I own matching quality. There is no typo tolerance yet (a misspelt street
-returns "not found", never a guess), and I own a refresh step.
+`pk = road`, `sk = number#unit#id`. A lookup is usually one Query of about 0.5 RCU (at most 11, for a
+500-unit building). Geocoding costs $0 at any load, **abuse cannot run up a geocoding bill**, and no
+customer address leaves our account. *Cost of the choice:* I own the refresh step and matching quality;
+a misspelt street returns "not found", never a guess.
 
-**D2. Serverless (HTTP API + Lambda + DynamoDB) over containers or a VM.** Load is about 0.03 rps
-on average with short storms, so scale-to-zero fits. Every component sits in an always-free
-allowance or costs cents. *Rejected:* App Runner/ECS + ALB (an ALB alone is about $20/month);
+**D2. Serverless (HTTP API + Lambda + DynamoDB) over containers or a VM.** Load averages about 0.03 rps
+with short storms, so scale-to-zero fits. *Rejected:* App Runner/ECS + ALB (an ALB alone is about $20/month);
 EC2 t4g free tier (12 months only, and we'd own patching). Java cold starts are handled by
 SnapStart (no extra charge for Java) and by doing all loading at init.
+*Front end:* CloudFront with a private S3 bucket was my first choice, but AWS blocks new CloudFront
+distributions on this new account until Support verifies it. A small Lambda with its own logs-only role
+serves the site instead. *Gained:* one address, so no CORS at all. *Lost:* edge caching and cheaper
+page loads at 10× (§4). It returns before production (§6).
 
 **D3. Fail safe on uncertain data: correct only unambiguous errors, otherwise drop and report.**
-Each correction is a documented step in code (`core/data`). The supplied files stay byte-for-byte
-as supplied (hashes in `data/README.md`). A geocode is used for routing only when it is
+Corrections are made in code (`core/data`); the supplied files are untouched. A geocode is used for routing only when it is
 `CONFIRMED` (confidence ≥ 0.75 *and* ≥ 0.10 ahead of the runner-up). Otherwise the customer picks
 from candidates. *Rejected:* rejecting a whole file on any issue (blocks the business over one bad
 row), hand-cleaning (forbidden, not repeatable), best-effort guessing (silent mis-routing).
@@ -89,69 +89,65 @@ when the address store is down.
 | 17 | R004, R021 | `SUSPENDED` | Excluded, as the rule requires |
 | 18 | R007 (2nd) | Phone in national format | Phone validated; shown as supplied |
 
-The full report is printed at start-up (structured log), counted in `/v1/health`, and runs on
-demand via `make validate-data` (also in CI). Fixtures cover each case: `SuppliedDataPackTest`.
+The report is logged at start-up, counted in `/v1/health`, and runs in CI and via `make validate-data`.
+`SuppliedDataPackTest` covers each case.
 
-**Publishing updates (claims team).** Today: the claims team edits the two files with GitHub's
-web editor and opens a pull request. CI runs `ValidateData` and the tests, and the report shows
-exactly what will be corrected or dropped. A reviewer approves, and the deploy publishes it (the new
-`dataVersion` appears in `/v1/health` and every response). Next step: a "data inbox" S3 bucket
-that validates on upload and needs one approval before it goes live, with no developer involved.
-LINZ addresses are refreshed by re-running `make linz-data` and deploying, which builds a fresh
-table from the new import.
+**Publishing updates (claims team).** They edit the two files in GitHub's web editor and open a pull
+request. CI reports exactly what will be corrected or dropped, a reviewer approves, and a deploy
+publishes it (`dataVersion` changes in every response). Next step: an S3 "data inbox" that validates on
+upload and needs one approval, with no developer involved. LINZ addresses are refreshed with
+`make linz-data` and a deploy, which builds a fresh table.
 
 ## 4. Cost model (USD/month, list prices, Sydney, no credits assumed)
 
 Assumptions: 3,000 lookups/day × 30 = 90k, plus 20% follow-up calls ("did you mean") = **108k API
-calls**. Storms: 4 × (20 rps × 10 min) = 48k. Abuse: 2 × (100 rps × 1 h) = **720k**, rejected by the
-per-IP limiter before any database work and not logged per request. Lambda 1 GB, about 60 ms per
+calls**. Storms: 4 × (20 rps × 10 min) = 48k. Page files: 5 requests per lookup, assuming no browser
+caching = 450k, plus 240k in storms. Abuse: 2 × (100 rps × 1 h) = **720k**, rejected by the
+per-IP limiter before any database work; the app does not log them. Lambda 1 GB, about 60 ms per
 lookup and about 5 ms per rejected call.
 
 | Item | Unit price | 1× | 10× (1.08M lookups) |
 |---|---|---|---|
-| API Gateway HTTP API | $1.29 / million | 876k → **$1.13** | 1.85M → **$2.38** |
-| Lambda requests | $0.20 / M, 1M always free | $0 | $0.17 |
+| API Gateway HTTP API | $1.29 / million | 1.57M → **$2.02** | 6.59M → **$8.50** |
+| Lambda requests | $0.20 / M, 1M always free | $0.11 | $1.12 |
 | Lambda compute (arm64) | $0.0000133334 / GB-s, 400k GB-s free | about 13k GB-s → $0 | about 70k GB-s → $0 |
 | DynamoDB | 20 RCU + 1 WCU provisioned, storage < 1 GB | $0 (25/25 RCU/WCU, 25 GB always free) | $0 (storm peak about 10 RCU) |
 | DynamoDB import (one-off per refresh) | $0.171 / GB | about $0.06 per LINZ refresh | same |
 | CloudWatch Logs | $0.67 / GB, 5 GB free | about 0.3 GB → $0 | about 1.0 GB → $0 |
 | Alarms (2), metrics, SNS email | 10 alarms / 1,000 emails free | $0 | $0 |
-| CloudFront + S3 | 1 TB + 10M requests always free; S3 < 0.1 GB | about $0.01 | about $0.01 |
-| AWS Budgets (1 budget) | first budgets free | $0 | $0 |
-| Geocoding (LINZ, CC BY 4.0) | $0 per request | $0 | $0 |
-| **Total** | | **≈ $1.15** (about $0.20 without abuse) | **≈ $2.60** |
+| Data out + S3 | 100 GB out / month free; page about 75 KB gzipped; S3 < 0.1 GB | about 10 GB → $0.01 | about 71 GB → $0.01 |
+| Budget (1); geocoding (LINZ, CC BY 4.0) | free | $0 | $0 |
+| **Total** | | **≈ $2.15** (about $1.10 without abuse) | **≈ $9.70** (about $2.60 with CloudFront) |
 | *Amazon Location, for comparison* | $0.50 / 1,000 Core | *$54* | *$540* |
 
-On a new AWS account's Free plan, credits cover even these cents for six months. **Where the
-ceiling stops holding:** a sustained *distributed* flood at the 150 rps stage cap would cost about $1.29
-per million requests. Controls are the volume alarm (≥ 50k requests/hour), the $5 Budget alerts
-(20%, 80%, forecast 100%), and the runbook: lower the stage throttle with one CDK change, or
-attach WAF rate-based rules. WAF is about $6+/month, so it is my production recommendation, not part
-of the demo.
+**Where the ceiling stops holding:** a sustained *distributed* flood at the 300 rps stage cap costs about
+$1.40 an hour. Controls: the volume alarm (≥ 50k requests/hour), the $5 Budget alerts (20%, 80%,
+forecast 100%), and the runbook: lower the stage throttle, or add WAF rate rules (about $6+/month, so
+a production recommendation, not part of the demo).
 
 ## 5. Threat model (top five)
 
 | Threat | Mitigation | Residual |
 |---|---|---|
-| **Cost / availability abuse** (scripted flood) | No paid per-request dependency; per-IP limit 30/min per instance (429, not logged); 150 rps stage throttle sized above storm + abuse so genuine users aren't throttled; volume alarm; Budget | Distributed attack: stage cap + runbook / WAF |
+| **Cost / availability abuse** (scripted flood) | No paid per-request dependency; per-IP limit 30/min per instance (429, not logged); 300 rps stage throttle sized above storm + abuse so genuine users aren't throttled; volume alarm; Budget | Distributed attack: stage cap + runbook / WAF. Live test at 100 rps: 2.4% of requests got a 503, because this new account allows only 10 concurrent Lambdas |
 | **Stored XSS from partner data** (R014) or injection via the address | Allow-list input validation (≤ 200 chars) on client and server; markup stripped at load; HTML-safe JSON (`< > & '` escaped); React escaping, `dangerouslySetInnerHTML` banned by lint; CSP `script-src 'self'`; `nosniff` | None known |
-| **Personal information exposure** (addresses are PI) | No address, coordinates or IP in logs; nothing stored; 14-day retention; no third-party geocoder; HTTPS only + HSTS; CORS limited to the site | Address echoed only to the requester |
+| **Personal information exposure** (addresses are PI) | No address, coordinates or IP in logs; nothing stored; 14-day retention; no third-party geocoder; HTTPS only + HSTS; no CORS: other sites cannot read responses | Address echoed only to the requester |
 | **Mis-routing** from bad data or a weak geocode | Fail closed on unusable files; confidence + margin rule; candidates instead of guesses; data report in CI; `dataVersion` in every response | Typos give "not found", not a match |
-| **Over-privilege / leaked secrets / supply chain** | Runtime role = `logs:PutLogEvents` on its log group + `dynamodb:Query` on one table; no API keys anywhere (nothing to leak in repo or bundle); `npm audit` 0 known vulnerabilities; lockfiles; CI with read-only token | CDK's deploy-time helper uses `cloudfront:CreateInvalidation` on `*` (deploy-time only, not runtime) |
+| **Over-privilege / leaked secrets / supply chain** | API role = write its own logs + `dynamodb:Query` on one table; site role = write its own logs only; no wildcards; no API keys anywhere (nothing to leak in repo or bundle); `npm audit` 0 known vulnerabilities; lockfiles; CI with read-only token | CDK's deploy-time role is an administrator (deploy-time only, not runtime) |
 
 **Privacy decisions.** *Logged:* request id, route, HTTP status, geocode status, confidence, zone
-id/status, repairer count, latency, enough to debug and alarm. *Not logged:* address text,
+id/status, repairer count, latency. *Not logged:* address text,
 coordinates, IP (Privacy Act principles 1 and 9: collect and keep only what the purpose needs).
 *Stored:* nothing. The service makes no record of a claim. *Retention:* 14 days for operational
-logs. API Gateway access logs and CloudFront logs are off, because they would contain IPs.
+logs. API Gateway access logs are off, because they would contain IPs.
 
 ## 6. Before production at an insurer
 
 1. Move to ap-southeast-6, or get data-residency sign-off for Sydney. Custom domain with TLS 1.2+ policy.
+   CloudFront + private S3 for the site. Raise the Lambda concurrency limit (10 on this new account).
 2. Put the API behind the claims portal's authentication (or a WAF + bot control), not open to the internet.
 3. Better matching: typo-tolerant search and type-ahead over LINZ data. Weekly automated LINZ
    refresh via its changeset API, with blue/green table swap and smoke tests.
-4. Self-service data publishing with approval and an audit trail; data-quality thresholds that block publishing.
-5. Operability: dashboard, X-Ray tracing, synthetic canary, on-call runbook, load test in CI,
-   `cdk-nag` policy checks, Dependabot.
-6. Accessibility audit with real assistive technology; Te Reo Māori content review.
+4. Self-service data publishing with approval, an audit trail and quality thresholds that block bad data.
+5. Operability: dashboard, tracing, synthetic canary, on-call runbook, `cdk-nag`, Dependabot.
+6. Accessibility audit with assistive technology; Te Reo Māori content review.
