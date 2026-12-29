@@ -161,6 +161,25 @@ export class ClaimLocatorStack extends cdk.Stack {
     // ---------- Alerting ----------
     const alerts = new sns.Topic(this, "Alerts", { enforceSSL: true });
     alerts.addSubscription(new subs.EmailSubscription(props.alertEmail));
+    // enforceSSL gives the topic its own policy, which replaces the SNS default that lets this
+    // account publish. So each sender must be allowed here, or its alerts are silently dropped.
+    const allowPublish = (service: string, sourceArn: string) =>
+      alerts.addToResourcePolicy(
+        new iam.PolicyStatement({
+          principals: [new iam.ServicePrincipal(service)],
+          actions: ["sns:Publish"],
+          resources: [alerts.topicArn],
+          conditions: {
+            StringEquals: { "aws:SourceAccount": this.account },
+            ArnLike: { "aws:SourceArn": sourceArn },
+          },
+        }),
+      );
+    allowPublish(
+      "cloudwatch.amazonaws.com",
+      `arn:aws:cloudwatch:${this.region}:${this.account}:alarm:*`,
+    );
+    allowPublish("budgets.amazonaws.com", `arn:aws:budgets::${this.account}:*`);
 
     const dims = { ApiId: api.apiId, Stage: "$default" };
     // Wake-up alarm: customers cannot report incidents (address store down, bug, bad deploy).
@@ -198,9 +217,11 @@ export class ClaimLocatorStack extends cdk.Stack {
     });
     volume.addAlarmAction(new cwActions.SnsAction(alerts));
 
-    new budgets.CfnBudget(this, "MonthlyBudget", {
+    // Alerts go through the topic, so one confirmed email covers alarms and budget. CloudFormation
+    // replaces a budget when its notifications change, so change budgetName as well if you edit them.
+    const budget = new budgets.CfnBudget(this, "MonthlyBudget", {
       budget: {
-        budgetName: `claim-locator-${props.monthlyBudgetUsd}usd`,
+        budgetName: `claim-locator-monthly-${props.monthlyBudgetUsd}usd`,
         budgetType: "COST",
         timeUnit: "MONTHLY",
         budgetLimit: { amount: props.monthlyBudgetUsd, unit: "USD" },
@@ -211,9 +232,10 @@ export class ClaimLocatorStack extends cdk.Stack {
         { threshold: 100, notificationType: "FORECASTED" },
       ].map((n) => ({
         notification: { ...n, comparisonOperator: "GREATER_THAN", thresholdType: "PERCENTAGE" },
-        subscribers: [{ subscriptionType: "EMAIL", address: props.alertEmail }],
+        subscribers: [{ subscriptionType: "SNS", address: alerts.topicArn }],
       })),
     });
+    budget.node.addDependency(alerts);
 
     new cdk.CfnOutput(this, "SiteUrl", { value: api.apiEndpoint });
     new cdk.CfnOutput(this, "ApiUrl", { value: api.apiEndpoint });
