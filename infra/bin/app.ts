@@ -35,6 +35,7 @@ const stack = new ClaimLocatorStack(app, "ClaimLocator", {
   addressFile,
   lambdaJar,
   siteDir,
+  siteHandlerDir: path.resolve("site"),
   tieBreakPolicy: ctx("tieBreakPolicy") ?? "NEAREST_REPAIRER",
   monthlyBudgetUsd: Number(ctx("monthlyBudgetUsd") ?? 5),
 });

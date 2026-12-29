@@ -4,17 +4,13 @@ import { Construct } from "constructs";
 import * as apigw from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import * as budgets from "aws-cdk-lib/aws-budgets";
-import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
-import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import * as cwActions from "aws-cdk-lib/aws-cloudwatch-actions";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
-import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3assets from "aws-cdk-lib/aws-s3-assets";
-import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as subs from "aws-cdk-lib/aws-sns-subscriptions";
 
@@ -23,13 +19,14 @@ export interface ClaimLocatorProps extends cdk.StackProps {
   addressFile: string;
   lambdaJar: string;
   siteDir: string;
+  siteHandlerDir: string;
   tieBreakPolicy: string;
   monthlyBudgetUsd: number;
 }
 
 /**
  * Everything in one stack so `cdk destroy` removes it all:
- * CloudFront + private S3 (site) -> API Gateway HTTP API -> Lambda (Java 21) -> DynamoDB (LINZ
+ * API Gateway HTTP API -> Lambda (Node, the site) and Lambda (Java 21, the API) -> DynamoDB (LINZ
  * addresses), plus logs, alarms, an SNS email topic and a monthly AWS Budget.
  */
 export class ClaimLocatorStack extends cdk.Stack {
@@ -103,89 +100,63 @@ export class ClaimLocatorStack extends cdk.Stack {
       version: fn.currentVersion,
     });
 
-    // ---------- Front end: private bucket, CloudFront with OAC, strict security headers ----------
-    const siteBucket = new s3.Bucket(this, "SiteBucket", {
-      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
-      encryption: s3.BucketEncryption.S3_MANAGED,
-      enforceSSL: true,
+    // ---------- Front end: the built React app, served by a small Lambda ----------
+    // Its own function and role, so the public file server cannot read the address table.
+    const siteLogGroup = new logs.LogGroup(this, "SiteLogs", {
+      retention: logs.RetentionDays.TWO_WEEKS,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
+    });
+    const siteRole = new iam.Role(this, "SiteFunctionRole", {
+      assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
+      description: "Runtime role: write own logs. Nothing else.",
+    });
+    siteRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ["logs:CreateLogStream", "logs:PutLogEvents"],
+        resources: [siteLogGroup.logGroupArn],
+      }),
+    );
+    const siteFn = new lambda.Function(this, "SiteFunction", {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      handler: "index.handler",
+      code: lambda.Code.fromAsset(props.siteHandlerDir, { exclude: ["*.test.mjs"] }),
+      // The built site is a layer, which Lambda unpacks into /opt.
+      layers: [
+        new lambda.LayerVersion(this, "SiteFiles", {
+          code: lambda.Code.fromAsset(props.siteDir),
+          description: "Built React app",
+        }),
+      ],
+      environment: { SITE_ROOT: "/opt" },
+      memorySize: 512,
+      timeout: cdk.Duration.seconds(5),
+      role: siteRole,
+      logGroup: siteLogGroup,
     });
 
-    const apiOrigin = `https://*.execute-api.${this.region}.amazonaws.com`;
-    const headers = new cloudfront.ResponseHeadersPolicy(this, "SecurityHeaders", {
-      securityHeadersBehavior: {
-        contentSecurityPolicy: {
-          contentSecurityPolicy: [
-            "default-src 'self'",
-            `connect-src 'self' ${apiOrigin}`,
-            "img-src 'self' data:",
-            "style-src 'self'",
-            "script-src 'self'",
-            "object-src 'none'",
-            "base-uri 'self'",
-            "form-action 'self'",
-            "frame-ancestors 'none'",
-          ].join("; "),
-          override: true,
-        },
-        strictTransportSecurity: {
-          accessControlMaxAge: cdk.Duration.days(365),
-          includeSubdomains: true,
-          override: true,
-        },
-        contentTypeOptions: { override: true },
-        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
-        referrerPolicy: {
-          referrerPolicy: cloudfront.HeadersReferrerPolicy.NO_REFERRER,
-          override: true,
-        },
-      },
-    });
-
-    const site = new cloudfront.Distribution(this, "Site", {
-      defaultRootObject: "index.html",
-      defaultBehavior: {
-        origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket),
-        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        responseHeadersPolicy: headers,
-      },
-    });
-    const siteOrigin = `https://${site.distributionDomainName}`;
-
-    // ---------- API: HTTP API, CORS locked to the site, stage-wide throttle as backstop ----------
+    // ---------- HTTP API: one address for site and API, so no CORS is needed or allowed ----------
     const api = new apigw.HttpApi(this, "Api", {
-      description: "Claim location API",
+      description: "Claim location site and API",
       createDefaultStage: false,
-      corsPreflight: {
-        allowOrigins: [siteOrigin],
-        allowMethods: [apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.POST],
-        allowHeaders: ["content-type"],
-        exposeHeaders: ["x-request-id"],
-        maxAge: cdk.Duration.days(1),
-      },
     });
-    // 150 rps / 300 burst: above storm (20 rps) + abuse (100 rps) so a single abuser cannot
-    // throttle genuine users at the gateway; per-IP limits in Lambda reject the abuser cheaply.
+    // 300 rps / 600 burst: above a storm (20 lookups/s, each with up to 5 page files) plus abuse
+    // (100 rps), so one abuser cannot throttle genuine users at the gateway; per-IP limits in the
+    // API Lambda reject the abuser cheaply.
     new apigw.HttpStage(this, "ApiStage", {
       httpApi: api,
       stageName: "$default",
       autoDeploy: true,
-      throttle: { rateLimit: 150, burstLimit: 300 },
+      throttle: { rateLimit: 300, burstLimit: 600 },
     });
     const integration = new HttpLambdaIntegration("ApiIntegration", live);
     api.addRoutes({ path: "/v1/locate", methods: [apigw.HttpMethod.POST], integration });
     api.addRoutes({ path: "/v1/health", methods: [apigw.HttpMethod.GET], integration });
 
-    new s3deploy.BucketDeployment(this, "DeploySite", {
-      destinationBucket: siteBucket,
-      sources: [
-        s3deploy.Source.asset(props.siteDir),
-        s3deploy.Source.jsonData("config.json", { apiBaseUrl: api.apiEndpoint }),
-      ],
-      distribution: site,
-      distributionPaths: ["/*"],
-    });
+    const siteIntegration = new HttpLambdaIntegration("SiteIntegration", siteFn);
+    for (const path of ["/", "/{proxy+}"]) {
+      api.addRoutes({ path, methods: [apigw.HttpMethod.GET], integration: siteIntegration });
+    }
 
     // ---------- Alerting ----------
     const alerts = new sns.Topic(this, "Alerts", { enforceSSL: true });
@@ -195,7 +166,7 @@ export class ClaimLocatorStack extends cdk.Stack {
     // Wake-up alarm: customers cannot report incidents (address store down, bug, bad deploy).
     const serverErrors = new cloudwatch.Alarm(this, "Api5xxAlarm", {
       alarmDescription:
-        "Customers are getting server errors from /v1/locate. Check the ApiLogs log group (event=address_store_unavailable or unhandled_error).",
+        "Customers are getting server errors. Check the ApiLogs log group (event=address_store_unavailable or unhandled_error), then SiteLogs.",
       metric: new cloudwatch.Metric({
         namespace: "AWS/ApiGateway",
         metricName: "5xx",
@@ -244,7 +215,7 @@ export class ClaimLocatorStack extends cdk.Stack {
       })),
     });
 
-    new cdk.CfnOutput(this, "SiteUrl", { value: siteOrigin });
+    new cdk.CfnOutput(this, "SiteUrl", { value: api.apiEndpoint });
     new cdk.CfnOutput(this, "ApiUrl", { value: api.apiEndpoint });
     new cdk.CfnOutput(this, "AddressTable", { value: addresses.tableName });
   }

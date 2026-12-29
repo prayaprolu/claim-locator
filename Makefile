@@ -1,7 +1,7 @@
 # Claim Location and Repairer Matching Service - common tasks.
 # Author: Sai Pranava Rayaprolu
 #
-#   make test                       run every automated test (backend + frontend)
+#   make test                       run every automated test (all three parts)
 #   make run-api / make run-web     run locally (no AWS needed)
 #   make sample-data                build the DynamoDB import file from the sample addresses
 #   make linz-data LINZ=path.zip    build it from a LINZ NZ Addresses export instead
@@ -20,6 +20,7 @@ JAR_INPUTS := $(shell find backend/src -type f) backend/pom.xml data/service_zon
 test:
 	cd backend && mvn -B -q verify
 	cd frontend && npm test
+	cd infra && npm test
 
 lint:
 	cd backend && mvn -B -q spotless:check

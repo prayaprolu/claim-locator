@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc --noEmit",
     "cdk": "cdk",
-    "lint": "prettier --check ."
+    "lint": "prettier --check .",
+    "test": "node --test site/index.test.mjs"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.279.0",
