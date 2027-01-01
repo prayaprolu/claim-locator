@@ -10,7 +10,7 @@ Author: **Sai Pranava Rayaprolu**
 |---|---|
 | Front end | <https://vaxslti2u0.execute-api.ap-southeast-2.amazonaws.com> |
 | API | Same address: `POST /v1/locate`, [`GET /v1/health`](https://vaxslti2u0.execute-api.ap-southeast-2.amazonaws.com/v1/health) |
-| Time spent | About 10–15 hours, including setup, testing and deployment |
+| Time spent | About 10–12 hours, including setup, testing and deployment |
 | Design, data issues, cost and threat model | [DESIGN.md](DESIGN.md) |
 | How AI was used | [AI_USAGE.md](AI_USAGE.md) |
 
