@@ -1,8 +1,5 @@
 # AI usage
 
-> **Sai: before submitting, check every line is true, put it in your own words, complete the two
-> `TODO(Sai)` items, then delete this note.**
-
 ## 1. Tools and models
 
 I used AI heavily: Claude Code wrote almost all of this project. I set the constraints, answered its
@@ -58,9 +55,20 @@ $54/month), AWS WAF (about $6/month) and a DynamoDB-backed rate limiter. See DES
 - **The spending limit and the decision to deploy.** I would be the one answering for any cost.
 - **Trying the app myself before deployment.** I did not want to rely only on the AI's own checks.
 
-Claude proposed the business rules, including the equal-priority tie-break, keeping the first
-duplicate repairer, correcting coordinates only when they land in the repairer's own zone, and the
-confidence thresholds.
+## 5. What I reviewed, and what I have not
 
-- `TODO(Sai)`: say which of those rules you reviewed, and whether you kept or changed each, and why.
-- `TODO(Sai)`: say which code you read and checked yourself, and what you changed by hand.
+**Business rules.** The brief sets most of the rules. It leaves some choices open, and Claude proposed
+those: the equal-priority tie-break, keeping the first duplicate repairer, correcting coordinates only
+when they land in the repairer's own zone, and the confidence thresholds. I reviewed the rules against
+the brief, using Claude to check that each one was implemented, and kept them all unchanged. My
+priorities in that review were that no private data is exposed and that gaps in the supplied data are
+never silently accepted.
+
+**Design.** I worked on it together with Claude. I chose Java and React because they are the platforms
+I know best, set the cost limit, and accepted the LINZ licence terms and downloaded the data. Claude
+proposed the architecture and wrote the first draft of DESIGN.md.
+
+**Code.** I understand the overall flow of the Java 21 backend, but at the time of writing I have not
+read all of the code thoroughly, and some of the concepts are new to me. I have not changed any code
+by hand. Until I have read it all, my confidence rests on the automated tests, the checks described
+above and my own use of the running app.
