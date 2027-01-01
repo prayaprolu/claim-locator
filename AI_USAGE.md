@@ -68,7 +68,9 @@ never silently accepted.
 I know best, set the cost limit, and accepted the LINZ licence terms and downloaded the data. Claude
 proposed the architecture and wrote the first draft of DESIGN.md.
 
-**Code.** I understand the overall flow of the Java 21 backend, but at the time of writing I have not
-read all of the code thoroughly, and some of the concepts are new to me. I have not changed any code
-by hand. Until I have read it all, my confidence rests on the automated tests, the checks described
-above and my own use of the running app.
+**Code.** I have read some of the backend code and understand its overall flow: confirm the address,
+match the zone, then rank the repairers. I have not read all of it thoroughly yet, and I have not
+changed any code by hand. My next step, before the interview, is to finish the backend and then read
+the front end (`App.tsx`, `ResultView.tsx`, `api.ts`) and the deployment code
+(`claim-locator-stack.ts`, `LambdaHandler.java`, `Makefile`). Until then, my confidence rests on the
+automated tests, the checks described above and my own use of the running app.
