@@ -19,13 +19,13 @@ JAR_INPUTS := $(shell find backend/src -type f) backend/pom.xml data/service_zon
 
 test:
 	cd backend && mvn -B -q verify
-	cd frontend && npm test
+	cd frontend && npm ci && npm test
 	cd infra && npm test
 
 lint:
 	cd backend && mvn -B -q spotless:check
-	cd frontend && npm run lint
-	cd infra && npm run lint && npm run build
+	cd frontend && npm ci && npm run lint
+	cd infra && npm ci && npm run lint && npm run build
 
 $(JAR): $(JAR_INPUTS)
 	cd backend && mvn -B -q package -DskipTests

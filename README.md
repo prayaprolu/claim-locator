@@ -41,7 +41,15 @@ make test        # backend (JUnit), frontend (Vitest) and site server (node:test
 make lint        # formatting and lint checks for all three parts
 ```
 
-Run the API and the web app in two terminals:
+Both commands install the npm packages they need first.
+
+Install the web app's packages once:
+
+```bash
+(cd frontend && npm ci)
+```
+
+Then run the API and the web app in two terminals:
 
 ```bash
 make run-api     # http://localhost:8080, uses data/sample-addresses.csv
