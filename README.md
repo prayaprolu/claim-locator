@@ -34,22 +34,14 @@ data/      Data pack exactly as supplied + sample addresses
 
 ## Run and test locally (no AWS account needed)
 
-Prerequisites: JDK 21+, Maven 3.9+, Node 22+.
+Prerequisites: JDK 21+, Maven 3.9+, Node 22+. The `make` commands install the npm packages they need.
 
 ```bash
 make test        # backend (JUnit), frontend (Vitest) and site server (node:test)
 make lint        # formatting and lint checks for all three parts
 ```
 
-Both commands install the npm packages they need first.
-
-Install the web app's packages once:
-
-```bash
-(cd frontend && npm ci)
-```
-
-Then run the API and the web app in two terminals:
+Run the API and the web app in two terminals:
 
 ```bash
 make run-api     # http://localhost:8080, uses data/sample-addresses.csv

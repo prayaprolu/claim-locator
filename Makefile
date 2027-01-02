@@ -38,7 +38,7 @@ run-api: $(JAR)
 	cd backend && java -cp target/claim-locator-lambda.jar com.saipranava.claimlocator.local.LocalServer
 
 run-web:
-	cd frontend && npm run dev
+	cd frontend && npm ci && npm run dev
 
 validate-data: $(JAR)
 	java -cp $(JAR) com.saipranava.claimlocator.tools.ValidateData data/service_zones.geojson data/repairers.csv
